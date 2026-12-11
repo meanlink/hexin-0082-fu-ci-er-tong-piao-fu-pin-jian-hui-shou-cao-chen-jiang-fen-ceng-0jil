@@ -16,5 +16,15 @@ def sightings(conn,key):
 
 
 def detail(conn,key):
-    return {**get(conn,key),"sightings":sightings(conn,key),"passes":conn.execute(
-        "SELECT * FROM tray_passes WHERE round_id=%s ORDER BY id",(key,)).fetchall()}
+    return {**get(conn,key),"sightings":sightings(conn,key),
+            "first_net":conn.execute(
+                "SELECT d.first_net_piece_id AS piece_id,p.serial,d.first_net_reason_code AS reason_code,"
+                "d.first_net_reason AS reason FROM drop_rounds d "
+                "LEFT JOIN floating_pieces p ON p.id=d.first_net_piece_id WHERE d.id=%s",(key,)).fetchone(),
+            "first_net_claim":conn.execute(
+                "SELECT c.id,c.round_id,c.piece_id,c.team_id,c.claim_key,c.claimed_at,"
+                "u.username AS team,u.role AS team_role,p.serial "
+                "FROM net_claims c JOIN users u ON u.id=c.team_id "
+                "JOIN floating_pieces p ON p.id=c.piece_id WHERE c.round_id=%s",(key,)).fetchone(),
+            "passes":conn.execute(
+                "SELECT * FROM tray_passes WHERE round_id=%s ORDER BY id",(key,)).fetchall()}

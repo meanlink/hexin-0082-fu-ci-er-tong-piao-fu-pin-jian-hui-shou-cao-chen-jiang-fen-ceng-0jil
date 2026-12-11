@@ -18,6 +18,43 @@ def responsibilities(readings,modes,weights):
     return bins/total[:,None],float(np.log(total).sum())
 
 
+def poisson_binomial(probabilities):
+    """Exact pmf of the number of successes among independent trials."""
+    pmf=np.array([1.0])
+    for p in np.clip(np.asarray(probabilities,dtype=float),0.0,1.0):
+        pmf=np.convolve(pmf,[1.0-p,p])
+    return pmf
+
+
+def conditional_shallow(probabilities,count):
+    """P(shallow | exactly `count` of these pieces are shallow).
+
+    The raw responsibilities treat every piece independently, so their sum
+    ignores the count the librarian can read through the window.  Conditioning
+    on that count both calibrates the estimate (its sum is exactly `count`) and
+    keeps the ordering monotone: a shallower reading still never receives less
+    probability than a deeper one, and equal readings keep equal probability.
+    """
+    ps=np.clip(np.asarray(probabilities,dtype=float),1e-12,1.0-1e-12)
+    n=len(ps)
+    count=int(count)
+    if n==0:
+        return ps
+    if count<=0:
+        return np.zeros(n)
+    if count>=n:
+        return np.ones(n)
+    denominator=poisson_binomial(ps)[count]
+    if denominator<=0:
+        return ps/ps.sum()
+    result=np.empty(n)
+    for i in range(n):
+        others=np.delete(ps,i)
+        result[i]=ps[i]*poisson_binomial(others)[count-1]/denominator
+    return np.clip(result,0.0,1.0)
+
+
+
 def fit(observations):
     depths=np.asarray(observations,dtype=float)
     modes,weights=np.array([.22,.77]),np.array([.5,.5])
